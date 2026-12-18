@@ -72,8 +72,9 @@ pi install <source>
 GIT_DIR="$HOME/.cfg" GIT_WORK_TREE="$HOME" pre-commit install
 ```
 
-pi config is tracked: `.pi/agent/models.json`, `settings.json` and
-`web-search.json`. They carry no credentials — the gateway is
+pi config is tracked: `.pi/agent/models.json`, `settings.json`,
+`web-search.json`, `keybindings.json` and
+`extensions/pi-tool-display/config.json`. They carry no credentials — the gateway is
 `http://localhost:20128/v1` with a literal `no-api-key`. `auth.json`,
 `models-store.json` and `sessions/` stay untracked.
 
