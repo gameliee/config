@@ -1,29 +1,27 @@
 {
-  "lastChangelogVersion": "0.87.1",
+  "lastChangelogVersion": "1.10.0",
   "theme": "light/dark",
   "defaultProvider": "omnirouter",
-  "defaultModel": "cc/claude-opus-5",
-  "defaultThinkingLevel": "high",
-  "hideThinkingBlock": true,
+  "defaultModel": "cc/claude-sonnet-5-5",
+  "defaultThinkingLevel": "medium",
+  "hideThinkingBlock": false,
   "enabledModels": [
-    "omnirouter/cc/claude-fable-5",
-    "omnirouter/openrouter/deepseek/deepseek-v4-flash-0731",
-    "omnirouter/mantle/openai.gpt-5.6-terra",
-    "omnirouter/cc/claude-opus-5",
+    "omnirouter/cc/claude-fable-5-1",
+    "omnirouter/openrouter/deepseek/deepseek-v4.1-flash-1017",
     "google/gemini-flash-latest",
     "google/gemini-flash-lite-latest",
     "omnirouter/cu/grok-4.6",
     "omnirouter/cc/claude-opus-5-5",
-    "cursor/grok-4.7",
-    "omnirouter/mantle/openai.gpt-6-luna",
-    "omnirouter/mantle/openai.gpt-6-sol",
-    "omnirouter/cc/claude-sonnet-5-5"
+    "omnirouter/mantle/openai.gpt-6.1-sol",
+    "omnirouter/cc/claude-sonnet-5-5",
+    "llama.cpp/ggml-org/gemma-4-12B-it-GGUF:Q8_0",
+    "llama.cpp/gemma-4-26b",
+    "llama.cpp/ggml-org/Qwen4-35B-A3B-GGUF:Q4_K_M"
   ],
   "compaction": {
     "enabled": false
   },
   "editorPaddingX": 1,
-  "showCacheMissNotices": true,
   "collapseChangelog": true,
   "enableInstallTelemetry": true,
   "doubleEscapeAction": "tree",
@@ -33,16 +31,22 @@
   "packages": [
     "npm:pi-mcp-adapter",
     "npm:pi-web-search",
-    "npm:pi-codex-goal",
     "npm:pi-tool-display",
-    "git:github.com/DietrichGebert/ponytail",
-    "https://github.com/gsanhueza/pi-token-speed",
     "npm:@ff-labs/pi-fff",
-    "npm:@tintinweb/pi-subagents",
-    "git:github.com/obra/superpowers",
-    "npm:@mrclrchtr/supi-cache",
-    "npm:pi-warm-cache",
-    "npm:pi-lens",
-    "npm:@rahularya01/pi-cursor"
-  ]
+    "npm:@tintinweb/pi-subagents"
+  ],
+  "extensions": [
+    "-builtin:mcp"
+  ],
+  "extensionChangelogVersions": {
+    "{\"source\":\"npm:pi-mcp-adapter\",\"scope\":\"user\"}": "7.0.1",
+    "{\"source\":\"npm:pi-tool-display\",\"scope\":\"user\"}": "0.5.0",
+    "{\"source\":\"npm:@tintinweb/pi-subagents\",\"scope\":\"user\"}": "0.26.3"
+  },
+  "notices": {
+    "cacheMisses": true,
+    "cacheWarming": true,
+    "compactionCosts": true,
+    "reasoningDrops": true
+  }
 }

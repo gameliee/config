@@ -31,13 +31,15 @@ For a per-machine difference, in order:
 
 | Branch | File | Why |
 |---|---|---|
-| `macos` | `.config/karabiner/karabiner.json` | Karabiner-Elements has no include mechanism and rewrites the file itself. `main` holds the full profile; a machine may legitimately differ. Merges silently — see Hazards. |
+| `macos` | `.config/karabiner/karabiner.json` | Karabiner-Elements has no include mechanism and rewrites the file itself. `main` holds the full profile; a machine may legitimately differ. Merges silently — see the `dotfiles` skill, back-merge step 5. |
 
 ## Bootstrap a new machine
 
 ```sh
 git clone --bare https://github.com/gameliee/config.git ~/.cfg
 alias config='git --git-dir=$HOME/.cfg --work-tree=$HOME'   # also add to ~/.zshrc.local (untracked)
+config config remote.origin.fetch '+refs/heads/*:refs/remotes/origin/*'   # a bare clone has no origin/* branches
+config fetch origin
 config checkout -b <machine> origin/main   # fresh machine only; refuses if it would overwrite
 config config status.showUntrackedFiles no
 ```
@@ -72,8 +74,9 @@ pi install <source>
 GIT_DIR="$HOME/.cfg" GIT_WORK_TREE="$HOME" pre-commit install
 ```
 
-pi config is tracked: `.pi/agent/models.json`, `settings.json` and
-`web-search.json`. They carry no credentials — the gateway is
+pi config is tracked: `.pi/agent/models.json`, `settings.json`,
+`web-search.json`, `keybindings.json` and
+`extensions/pi-tool-display/config.json`. They carry no credentials — the gateway is
 `http://localhost:20128/v1` with a literal `no-api-key`. `auth.json`,
 `models-store.json` and `sessions/` stay untracked.
 
@@ -87,35 +90,15 @@ the key names a value. An absent key sends the level name to the provider
 unchanged. Write only the keys that change something — `"low": "low"` does
 nothing.
 
-## Hazards for agents
+## Agents
 
-- **Never `config switch` or `config checkout <branch>`** on an existing
-  machine — the work-tree is `$HOME`, so it rewrites the home directory. Use
-  `git worktree` for branch work. Merging into the current machine branch is
-  safe; switching off it is not.
-- **Never `config reset --hard` on a machine branch.** Backmerge is always
-  `config merge origin/main`. Reset moves the branch off commits the user never
-  asked to lose, and `--hard` overwrites the work-tree — which is `$HOME`.
-  Suggest it if the machine branch holds nothing worth keeping, then wait for an
-  explicit yes. Same for `push --force`.
-- **Branch before anything destructive**: `config branch <machine>-old-<sha>`.
-  Free, and it turns a mistake into one command to undo.
-- `config diff HEAD origin/main` after merging — divergences don't conflict, so
-  they don't show up.
-- **`karabiner.json` merges silently wrong.** It has no include mechanism, so it
-  is a deliberate divergence, and a machine-side deletion beats an untouched
-  `main` with no conflict. After any merge:
-  `grep -c keyboard_fn ~/.config/karabiner/karabiner.json` — 2 is right, 0 means
-  the fn/left_option swap was dropped. Restore with
-  `config checkout origin/main -- .config/karabiner/karabiner.json`.
-- **Clear the merge blockers first.** Git aborts rather than overwrite an
-  untracked or dirty file that an incoming commit adds. On this repo that is
-  `.pi/agent/{models,settings}.json` and, on a machine still using prezto's
-  symlink, `.zshrc`. Copy them somewhere outside `$HOME`'s tracked paths, delete
-  the originals, then merge.
-- `status.showUntrackedFiles=no` is set, so untracked files never appear in
-  `config status`. Intentional. No `.gitignore` needed.
-- Use the `config` alias. Raw `git --git-dir=...` without `--work-tree` fails.
+Agents follow the `dotfiles` skill, `~/.agents/skills/dotfiles/SKILL.md`. pi,
+Codex and opencode read `~/.agents/skills`; Claude Code reads it through the
+symlink `~/.claude/skills/dotfiles`. The skill holds the safety rules, the
+state check and the back-merge.
+
+## Setup notes
+
 - **Secrets go in `~/.secrets`, machine config in `~/.zshrc.local`.** Both
   untracked, both sourced at the end of `.zshrc` — `.secrets` under `set -a`, so
   it needs no `export`. Never inline a credential into a tracked file. When
