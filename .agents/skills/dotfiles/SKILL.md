@@ -121,7 +121,7 @@ done; fi
 **Step 4. Merge.**
 
 ```sh
-git --git-dir="$HOME/.cfg" --work-tree="$HOME" -c user.name=gameliee -c user.email=19212650+gameliee@users.noreply.github.com merge --no-edit origin/main
+git --git-dir="$HOME/.cfg" --work-tree="$HOME" merge --no-edit origin/main
 ```
 
 If the merge fails (conflict, or "would be overwritten"): undo it and put the
