@@ -39,12 +39,6 @@ wrong command changes the user's real files.
 
 - Any push to GitHub.
 - Which version to keep for a blocker file that is `DIFFERENT` (section 3).
-- An action not in this file that would overwrite or discard tracked content
-  the user did not ask about.
-
-Do not ask again for choices the user already made, or for the mechanical
-steps that follow from them (moving blockers aside, saving and restoring the
-chosen version, cleaning up after a verified merge).
 
 ## 1. Check the state (read-only)
 
@@ -87,7 +81,7 @@ H=$(git --git-dir="$HOME/.cfg" rev-parse --short HEAD) &&
 [ -n "$B" ] && [ "$B" != main ] &&
 { git --git-dir="$HOME/.cfg" rev-parse -q --verify "refs/heads/$B-old-$H" >/dev/null ||
   git --git-dir="$HOME/.cfg" branch "$B-old-$H"; } &&
-echo "$B-old-$H" > "$HOME/.cfg/merge-pre-branch" &&
+echo "$B-old-$H" >| "$HOME/.cfg/merge-pre-branch" &&
 echo "backup branch: $B-old-$H"
 ```
 
@@ -109,60 +103,29 @@ while IFS= read -r f; do
   elif [ "$mode" != 120000 ] && [ ! -L "$f" ] &&
        git --git-dir="$HOME/.cfg" show "origin/main:$f" 2>/dev/null | cmp -s - "$f"
   then echo "SAME $f"; else echo "DIFFERENT $f"; fi
-done > "$L"; cat "$L"; echo "($(wc -l < "$L" | tr -d ' ') blocker files)"
+done >| "$L"; cat "$L"; echo "($(wc -l < "$L" | tr -d ' ') blocker files)"
 ```
 
 - `0 blocker files`: go to step 4.
 - Any `DIFFERENT` line: stop. Show the user the difference, then ask which
   version to keep:
-  `git --git-dir="$HOME/.cfg" show "origin/main:<file>" | diff - "$HOME/<file>"`
-  After the user picks, resolve each `DIFFERENT` file with the matching
-  block below, re-run this step, then continue from the new list.
+  `git --git-dir="$HOME/.cfg" show "origin/main:<file>" | command diff - "$HOME/<file>"`
+  Then move each `DIFFERENT` file aside with the block below, re-run this
+  step, and continue from the new list.
 - Only `SAME` lines: go to step 3.
 
-**Resolve a `DIFFERENT` file.** Set `f` to its path and use the block for the
-version the user chose.
-
-Keep `main`'s version (the local copy is discarded):
-
-```sh
-f=<file> &&
-if [ "$(git --git-dir="$HOME/.cfg" ls-tree origin/main -- "$f" | cut -d' ' -f1)" = 120000 ]; then
-  command rm -f "$HOME/$f" &&
-  ln -s "$(git --git-dir="$HOME/.cfg" cat-file -p "origin/main:$f")" "$HOME/$f"
-else
-  git --git-dir="$HOME/.cfg" show "origin/main:$f" > "$HOME/$f"
-fi && echo "took main's version: $f"
-```
-
-Keep the local version:
+**Move a `DIFFERENT` file aside.** Set `f` to its path. Set `D` to the folder
+for the user's choice: `merge-keep-local` (keep the local version) or
+`merge-take-main` (take `main`'s version). The folder records the choice, so
+the later steps know what to put back. Move the file; do not write `main`'s
+version over it: if the file is a symlink, writing changes the file it points
+to (for example inside `~/.zprezto`).
 
 ```sh
-f=<file> && SAVE="$HOME/.cfg/merge-keep-local/$f" &&
-mkdir -p "$(dirname "$SAVE")" &&
-command cp -Pp "$HOME/$f" "$SAVE" &&
-if [ -L "$SAVE" ]; then [ "$(readlink "$SAVE")" = "$(readlink "$HOME/$f")" ]
-else cmp -s "$HOME/$f" "$SAVE"; fi &&
-command rm "$HOME/$f" && echo "saved local copy: $SAVE (restore after the merge)"
+f=<file> && D="$HOME/.cfg/<merge-keep-local or merge-take-main>" &&
+mkdir -p "$D/$(dirname "$f")" && command cp -Pp "$HOME/$f" "$D/$f" &&
+command rm "$HOME/$f" && echo "moved aside to $D: $f"
 ```
-
-A copied symlink can be dangling inside `~/.cfg/merge-keep-local`; compare
-its `readlink` target, not the file it points to. Remember each file you
-saved.
-
-After Step 4, restore each saved local file:
-
-```sh
-f=<file> && SAVE="$HOME/.cfg/merge-keep-local/$f" &&
-if [ -L "$SAVE" ]; then
-  command rm -f "$HOME/$f" && command cp -Pp "$SAVE" "$HOME/$f"
-else
-  command cp -p "$SAVE" "$HOME/$f"
-fi && echo "restored local version: $f"
-```
-
-Then remove `~/.cfg/merge-keep-local`. A restored local file shows as `M` in
-`git status`; that is expected: the user chose to keep it uncommitted.
 
 **Step 3. Move the `SAME` files aside.** They already equal `main`, so the
 merge writes back the same bytes. Copies go to `~/.cfg/merge-backup`.
@@ -182,20 +145,41 @@ done; fi
 git --git-dir="$HOME/.cfg" --work-tree="$HOME" merge --no-edit origin/main
 ```
 
-If the merge fails (conflict, or "would be overwritten"): undo it and put the
-files back, then tell the user what failed.
+If the merge fails (conflict, or "would be overwritten"): undo it and put all
+moved files back, then tell the user what failed. Each file is deleted before
+the copy because `cp` onto a symlink writes into the file the link points to.
 
 ```sh
 git --git-dir="$HOME/.cfg" --work-tree="$HOME" merge --abort 2>/dev/null
-[ -d "$HOME/.cfg/merge-backup" ] && command cp -RPp "$HOME/.cfg/merge-backup/." "$HOME/" &&
-command rm -r "$HOME/.cfg/merge-backup" && echo "files put back"
+for d in merge-backup merge-keep-local merge-take-main; do D="$HOME/.cfg/$d"
+  [ -d "$D" ] || continue
+  (cd "$D" && find . \( -type f -o -type l \)) | while IFS= read -r f; do
+    mkdir -p "$(dirname "$HOME/$f")" && command rm -f "$HOME/$f" &&
+    command cp -Pp "$D/$f" "$HOME/$f" || exit 1
+  done && command rm -r "$D" && echo "files put back from $d"
+done
 command rm -f "$HOME/.cfg/merge-pre-branch"
 ```
+
+If the merge succeeds: put back the local versions the user kept.
+(`merge-take-main` needs nothing: the merge wrote `main`'s version.)
+
+```sh
+D="$HOME/.cfg/merge-keep-local" && [ -d "$D" ] &&
+(cd "$D" && find . \( -type f -o -type l \)) | while IFS= read -r f; do
+  mkdir -p "$(dirname "$HOME/$f")" && command rm -f "$HOME/$f" &&
+  command cp -Pp "$D/$f" "$HOME/$f" || exit 1
+  echo "restored local version: $f"
+done && command rm -r "$D"
+```
+
+A restored file shows as `M` in `git status`. That is expected: the user
+chose to keep it uncommitted.
 
 **Step 5. Check the result.**
 
 ```sh
-cd "$HOME" && BK="$HOME/.cfg/merge-backup" && PRE=$(cat "$HOME/.cfg/merge-pre-branch" 2>/dev/null) &&
+cd "$HOME" && BK="$HOME/.cfg/merge-backup" && PRE=$(cat "$HOME/.cfg/merge-pre-branch" 2>/dev/null || true) &&
 if [ -d "$BK" ]; then (cd "$BK" && find . \( -type f -o -type l \)) | while IFS= read -r f; do
   if [ -L "$BK/$f" ] || [ -L "$HOME/$f" ]; then
     if [ -L "$BK/$f" ] && [ -L "$HOME/$f" ] &&
@@ -220,7 +204,7 @@ fi
 
 - All `same`, and no new divergence files (the after list adds no file absent
   from the before list): remove the state files.
-  `command rm -r "$HOME/.cfg/merge-backup" "$HOME/.cfg/merge-blockers.txt" "$HOME/.cfg/merge-pre-branch"`
+  `for p in merge-backup merge-take-main merge-blockers.txt merge-pre-branch; do [ -e "$HOME/.cfg/$p" ] && command rm -r "$HOME/.cfg/$p"; done; echo "state files removed"`
 - Any `CHANGED` line: stop and tell the user. Keep the backup.
 - Divergences not recorded in `AGENTS.md`: report them. Pre-existing ones do
   not block the merge and are not a reason to keep the backup files.
